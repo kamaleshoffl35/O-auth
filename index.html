@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document</title>
+</head>
+<body>
+    <a href="http://localhost:5000/auth/google">
+  Login with Google
+</a>
+<a href="http://localhost:5000/auth/facebook">
+  Login with Facebook
+</a>
+
+
+</body>
+</html>
+
+
+
+
+
+
+const express = require("express");
+const passport = require("passport");
+const session = require("express-session");
+const GoogleStrategy = require("passport-google-oauth20").Strategy;
+
+const app = express();
+
+app.use(session({
+  secret: "secretkey",
+  resave: false,
+  saveUninitialized: true
+}));
+
+app.use(passport.initialize());
+app.use(passport.session());
+
+
+
+passport.use(
+  new GoogleStrategy(
+    {
+      clientID: "GOOGLE_CLIENT_ID",
+      clientSecret: "GOOGLE_CLIENT_SECRET",
+      callbackURL: "/auth/google/callback"
+    },
+    (accessToken, refreshToken, profile, done) => {
+      // Save user to DB here
+      return done(null, profile);
+    }
+  )
+);
+
+passport.serializeUser((user, done) => {
+  done(null, user);
+});
+
+passport.deserializeUser((user, done) => {
+  done(null, user);
+});
+
+
+
+// Login
+app.get("/auth/google",
+  passport.authenticate("google", { scope: ["profile", "email"] })
+);
+
+// Callback
+app.get("/auth/google/callback",
+  passport.authenticate("google", { failureRedirect: "/login" }),
+  (req, res) => {
+    res.redirect("/dashboard");
+  }
+);
+
+
+
+
+const isLoggedIn = (req, res, next) => {
+  if (req.isAuthenticated()) return next();
+  res.redirect("/login");
+};
+
+app.get("/dashboard", isLoggedIn, (req, res) => {
+  res.send(`Welcome ${req.user.displayName}`);
+});
+
+
+const express = require("express");
+const session = require("express-session");
+const passport = require("passport");
+
+const app = express();
+
+app.use(session({
+  secret: "facebook_oauth_secret",
+  resave: false,
+  saveUninitialized: false
+}));
+
+app.use(passport.initialize());
+app.use(passport.session());
+
+
+
+const FacebookStrategy = require("passport-facebook").Strategy;
+
+passport.use(
+  new FacebookStrategy(
+    {
+      clientID: "FACEBOOK_APP_ID",
+      clientSecret: "FACEBOOK_APP_SECRET",
+      callbackURL: "/auth/facebook/callback",
+      profileFields: ["id", "displayName", "emails", "photos"]
+    },
+    (accessToken, refreshToken, profile, done) => {
+      // Save / find user in DB here
+      return done(null, profile);
+    }
+  )
+);
+
+
+passport.serializeUser((user, done) => {
+  done(null, user.id); // store only ID in session
+});
+
+passport.deserializeUser((id, done) => {
+  // fetch user from DB using id
+  done(null, { id });
+});
+
+
+app.get(
+  "/auth/facebook/callback",
+  passport.authenticate("facebook", {
+    failureRedirect: "/login"
+  }),
+  (req, res) => {
+    res.redirect("/dashboard");
+  }
+);
+
+
+const multer = require("multer");
+
+const storage = multer.diskStorage({
+  destination: (req, file, cb) => {
+    cb(null, "uploads/");
+  },
+  filename: (req, file, cb) => {
+    const uniqueName = Date.now() + "-" + file.originalname;
+    cb(null, uniqueName);
+  }
+});
+
+const upload = multer({ storage });
+
+
+const path = require("path");
+
+const fileFilter = (req, file, cb) => {
+  const ext = path.extname(file.originalname).toLowerCase();
+
+  if (ext === ".jpg" || ext === ".png") {
+    cb(null, true);
+  } else {
+    cb(new Error("Invalid file extension"), false);
+  }
+};
+
